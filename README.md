@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Antigravity Core" width="112" height="112" />
+  <img src="assets/logo.svg" alt="AGY Core" width="112" height="112" />
 </p>
 
 <h1 align="center">agy-core</h1>
