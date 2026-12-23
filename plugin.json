@@ -1,0 +1,24 @@
+{
+  "name": "agy-core",
+  "displayName": "Antigravity Core",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "description": "Unified non-conflicting meta-plugin combining engineering-discipline (ROUTING-11 + Stop Gate), graphify (AST code graph + PostToolUse sync for edit_file/write_file/apply_edits), agy-fast (batched MCP tools + SessionStart snapshot), and a zero-token 24h update checker.",
+  "author": {
+    "name": "Twentis"
+  },
+  "keywords": [
+    "discipline",
+    "routing",
+    "graphify",
+    "agy-fast",
+    "batch",
+    "performance",
+    "updater"
+  ],
+  "suggestedPrompts": [
+    "Check agy-core component versions and update status",
+    "Build or query the project code graph with graphify and batch-edit with agy-fast",
+    "Run concurrent checks and verify completion gate"
+  ]
+}

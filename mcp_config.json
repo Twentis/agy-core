@@ -1,0 +1,32 @@
+{
+  "mcpServers": {
+    "fast": {
+      "command": "python",
+      "args": [
+        "scripts/run_agy_fast.py",
+        "mcp-server.mjs"
+      ],
+      "tools": {
+        "batch_search": {
+          "eager": true
+        },
+        "apply_edits": {
+          "eager": true
+        },
+        "read_slices": {
+          "eager": true
+        },
+        "quick_outline": {
+          "eager": true
+        },
+        "run_checks": {
+          "eager": true
+        }
+      }
+    },
+    "graphify": {
+      "command": "graphify-mcp",
+      "args": []
+    }
+  }
+}

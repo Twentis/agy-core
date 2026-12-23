@@ -1,0 +1,84 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="Antigravity Core" width="112" height="112" />
+</p>
+
+<h1 align="center">agy-core</h1>
+
+<p align="center">
+  Unified non-conflicting meta-plugin for Google Antigravity.<br/>
+  Combines <strong>ROUTING-11 discipline</strong>, <strong>Stop Gate verification</strong>, <strong>Graphify AST code graph</strong>, <strong>agy-fast batched MCP tools</strong>, and a <strong>zero-token 24h GitHub updater</strong>.
+</p>
+
+---
+
+## Features
+
+- **ROUTING-11 Discipline (`rules/AGENTS.md` & `scripts/pre_invocation_unified.py`)**
+  - Role-aware guards that protect weekly quotas and enforce parallel delegation when appropriate.
+  - Lightweight 0-token path when no guard is required.
+- **Stop Gate (`scripts/verify_completion_gate.py`)**
+  - Ensures code/config edits are followed by a passing verification command (`exit code 0`) or an explicit `BLOCKED:` line.
+- **Graphify Auto-Sync (`scripts/post_tool_hook.py` + MCP `graphify`)**
+  - Keeps `graphify-out/graph.json` in sync after `edit_file`, `write_file`, and `agy-fast` `apply_edits`.
+- **agy-fast Integration (`hooks.json` & `mcp_config.json`)**
+  - Batched `batch_search`, `apply_edits`, `read_slices`, `quick_outline`, and `run_checks` tools with `SessionStart` snapshots.
+- **Zero-Token 24h GitHub Updater (`scripts/check_updates.py`)**
+  - Checks `agy-core` (GitHub Releases), `agy-fast` (npm), and `graphifyy` (PyPI) at most once every 24 hours.
+  - Injects **0 tokens** when up to date (or when mode is `off`).
+  - Supports three modes: `notify` (default), `auto`, and `off`.
+- **Hard `PreToolUse` Orchestrator Guard (`scripts/pre_tool_guard.py`)**
+  - Enforces Strict Orchestrator mode on `Carbon` and `Claude` by denying direct hands-on tool calls in the main session (configurable via `strictOrchestratorGuard` in `config.json`).
+- **Smart `PostToolUse` Sync, `Second Opinion` Auto-Hint, & Diagnostics**
+  - `post_tool_hook.py` skips doc-only files and debounces `graphify update` per workspace (3s).
+  - `pre_invocation_unified.py` suggests a cross-family Second Opinion after 2 consecutive failed checks.
+  - `verify_completion_gate.py` auto-logs delegation outcomes into `orchestration_notes.json`.
+  - `scripts/doctor.py` verifies `node`, `agy`, `agy-fast`, `graphify`, `graphify-mcp`, and cache health.
+
+## Quick Start
+
+1. Clone or install into your Antigravity plugins directory:
+   ```bash
+   git clone https://github.com/Twentis/agy-core.git ~/.gemini/config/plugins/agy-core
+   ```
+2. Validate the plugin:
+   ```bash
+   agy plugin validate ~/.gemini/config/plugins/agy-core --strict
+   ```
+3. Run the test suite:
+   ```bash
+   pytest ~/.gemini/config/plugins/agy-core/tests -v
+   ```
+
+## Updater Configuration
+
+Settings are stored in `~/.gemini/cache/agy-core/config.json`:
+
+```json
+{
+  "autoUpdate": "notify",
+  "githubRepo": "Twentis/agy-core"
+}
+```
+
+### CLI Commands
+
+```bash
+# Show cached status (no network calls)
+python scripts/check_updates.py --status
+
+# Force live check right now
+python scripts/check_updates.py --check-now
+
+# Switch updater mode: notify | auto | off
+python scripts/check_updates.py --set-mode notify
+python scripts/check_updates.py --set-mode auto
+python scripts/check_updates.py --set-mode off
+
+# Reset local cache
+python scripts/check_updates.py --reset
+```
+
+## Public vs Local Author Layer
+
+This repository is the clean **Public** edition (no personal paths or private bridges).
+Optional author-only scripts (such as local harness/model snapshot diffing in `author/check_env_updates.py`) are excluded via `.gitignore` and loaded gracefully by `pre_invocation_unified.py` only if present locally.

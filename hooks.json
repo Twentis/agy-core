@@ -1,0 +1,50 @@
+{
+  "agy-core-lifecycle": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python scripts/run_agy_fast.py session-start.mjs",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python scripts/pre_invocation_unified.py",
+        "timeout": 8
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "read_file|edit_file|write_file|run_command|.*apply_edits|.*batch_search|.*run_checks",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python scripts/pre_tool_guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file|.*apply_edits",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python scripts/post_tool_hook.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python scripts/verify_completion_gate.py",
+        "timeout": 10
+      }
+    ]
+  }
+}
