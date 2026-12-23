@@ -36,18 +36,34 @@
 
 ## Quick Start
 
-1. Clone or install into your Antigravity plugins directory:
-   ```bash
-   git clone https://github.com/Twentis/agy-core.git ~/.gemini/config/plugins/agy-core
-   ```
-2. Validate the plugin:
-   ```bash
-   agy plugin validate ~/.gemini/config/plugins/agy-core --strict
-   ```
-3. Run the test suite:
-   ```bash
-   pytest ~/.gemini/config/plugins/agy-core/tests -v
-   ```
+### Option A: Install via Antigravity Chat (Easiest)
+
+Paste this into any Antigravity chat:
+
+> Install the plugin from https://github.com/Twentis/agy-core, run `scripts/doctor.py`, and enable it.
+
+### Option B: Manual CLI (3 Commands)
+
+```bash
+git clone https://github.com/Twentis/agy-core.git
+agy plugin install ./agy-core && agy plugin enable agy-core
+python agy-core/scripts/doctor.py
+```
+
+### Dependencies (for Graphify & agy-fast features)
+
+```bash
+npx -y agy-fast@latest install --no-enable
+node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --auto-update off
+python -m pip install "graphifyy[mcp]"
+```
+
+### Verify
+
+```bash
+agy plugin validate ~/.gemini/config/plugins/agy-core --strict
+pytest ~/.gemini/config/plugins/agy-core/tests -v
+```
 
 ## Updater Configuration
 
