@@ -11,6 +11,15 @@
 
 ---
 
+## Before / After
+
+| Without `agy-core` | With `agy-core` |
+|---|---|
+| `Carbon` / `Claude` reads files, greps, edits, and runs tests directly — burning heavy/weekly quota on routine work. | `PreToolUse` Orchestrator Guard denies direct hands-on calls in the main session and redirects them to `Helium` / `Hydrogen` subagents. |
+| Agent edits code, checks `git status`, and claims "Done" without running tests. | `Stop` Gate blocks the turn until a real verification command exits `0` or the reply starts with `BLOCKED:` / `not verified:`. |
+| Blind repeated greps across large repos and stale code maps after edits. | `PostToolUse` keeps `graphify-out/graph.json` synced (code-only, 3s debounce) and `agy-fast` batches searches/edits/checks. |
+| Stuck agent keeps retrying the same broken approach in an echo chamber. | `PreInvocation` injects a single `[SECOND OPINION]` hint after 2 consecutive verification failures. |
+
 ## Features
 
 - **ROUTING-11 Discipline (`rules/AGENTS.md` & `scripts/pre_invocation_unified.py`)**
@@ -52,10 +61,12 @@ python agy-core/scripts/doctor.py
 
 ### Dependencies (for Graphify & agy-fast features)
 
+Tested versions are pinned below so an upstream release cannot unexpectedly break hooks or MCP schemas:
+
 ```bash
-npx -y agy-fast@latest install --no-enable
+npx -y agy-fast@0.4.0 install --no-enable
 node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --auto-update off
-python -m pip install "graphifyy[mcp]"
+python -m pip install "graphifyy[mcp]==0.9.109"
 ```
 
 ### Verify
@@ -75,6 +86,8 @@ Settings are stored in `~/.gemini/cache/agy-core/config.json`:
   "githubRepo": "Twentis/agy-core"
 }
 ```
+
+> **Security note on `auto` mode:** Because `agy-core` runs local lifecycle hooks (`PreInvocation`, `PreToolUse`, `PostToolUse`, `Stop`), `auto` mode instructs the agent to pull and apply upstream updates without manual diff review. Keep the default **`notify`** mode unless you explicitly accept that trade-off (or use **`off`** for zero network calls).
 
 ### CLI Commands
 
