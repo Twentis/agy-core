@@ -20,6 +20,7 @@ try:
     import check_env_updates  # type: ignore[import-not-found]  # noqa: E402
 except ImportError:
     check_env_updates = None  # type: ignore[assignment]
+import apply_updates  # noqa: E402
 import check_updates  # noqa: E402
 import doctor  # noqa: E402
 import orchestration_feedback  # noqa: E402
@@ -715,3 +716,70 @@ def test_doctor_diagnostics_structure() -> None:
     assert "checks" in report
     for key in ("agy-core", "python", "cache-writable", "author-layer"):
         assert key in report["checks"]
+
+
+def test_update_checker_on_restart_mode(tmp_path: Path) -> None:
+    cfg = tmp_path / "config.json"
+    updates = [{"package": "graphifyy", "current": "0.9.133", "latest": "0.9.134"}]
+    assert check_updates.set_update_mode("on-restart", cfg) == "on-restart"
+    assert check_updates.get_update_mode(cfg) == "on-restart"
+    msg = check_updates.format_update_notice(updates, mode="on-restart")
+    assert msg is not None and "on-restart" in msg and "apply_updates.py" in msg
+
+
+def test_apply_updates_lock_and_stale_reclaim(tmp_path: Path) -> None:
+    lock = tmp_path / "update.lock"
+    assert apply_updates.acquire_lock(lock, stale_seconds=60, now_ts=1000.0) is True
+    assert apply_updates.acquire_lock(lock, stale_seconds=60, now_ts=1010.0) is False
+    # Stale lock is reclaimed automatically
+    assert apply_updates.acquire_lock(lock, stale_seconds=60, now_ts=1200.0) is True
+    apply_updates.release_lock(lock)
+    assert not lock.exists()
+
+
+def test_apply_updates_if_pending_fast_noop(tmp_path: Path) -> None:
+    cfg = tmp_path / "config.json"
+    cache = tmp_path / "update_state.json"
+    lock = tmp_path / "update.lock"
+    log = tmp_path / "update.log"
+    cfg.write_text(json.dumps({"autoUpdate": "notify"}), encoding="utf-8")
+    cache.write_text(
+        json.dumps({"updates": [{"package": "graphifyy", "current": "0.9.133", "latest": "0.9.134"}]}),
+        encoding="utf-8",
+    )
+    # notify mode -> --if-pending does nothing
+    assert apply_updates.apply_pending_updates(if_pending=True, cache_path=cache, config_path=cfg, lock_path=lock, log_path=log) == 0
+    assert not log.exists()
+
+    # on-restart with empty updates -> --if-pending does nothing
+    cfg.write_text(json.dumps({"autoUpdate": "on-restart"}), encoding="utf-8")
+    cache.write_text(json.dumps({"updates": []}), encoding="utf-8")
+    assert apply_updates.apply_pending_updates(if_pending=True, cache_path=cache, config_path=cfg, lock_path=lock, log_path=log) == 0
+    assert not log.exists()
+
+
+def test_apply_updates_resolve_graphify_python_and_commands(tmp_path: Path) -> None:
+    fake_root = tmp_path / "Python311"
+    scripts = fake_root / "Scripts"
+    scripts.mkdir(parents=True)
+    fake_py = fake_root / ("python.exe" if sys.platform == "win32" else "python3")
+    fake_exe = scripts / ("graphify-mcp.exe" if sys.platform == "win32" else "graphify-mcp")
+    fake_py.write_text("", encoding="utf-8")
+    fake_exe.write_text("", encoding="utf-8")
+
+    if sys.platform == "win32":
+        assert Path(apply_updates.resolve_graphify_python(str(fake_exe))) == fake_py
+
+    cmds = apply_updates.build_update_commands(
+        [
+            {"package": "agy-fast", "current": "0.4.0", "latest": "0.4.1"},
+            {"package": "graphifyy", "current": "0.9.133", "latest": "0.9.134"},
+        ],
+        plugin_dir=tmp_path / "non_git",
+        agy_fast_dir=tmp_path / "agy-fast",
+        graphify_python=str(fake_py),
+    )
+    labels = [c[0] for c in cmds]
+    assert labels == ["agy-fast install", "agy-fast auto-update off", "graphifyy upgrade"]
+    assert cmds[2][1][0] == str(fake_py)
+    assert "graphifyy[mcp]" in cmds[2][1]

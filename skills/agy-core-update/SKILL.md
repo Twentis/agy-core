@@ -16,10 +16,17 @@ python scripts/check_updates.py --status
 # Force live check right now (updates cache)
 python scripts/check_updates.py --check-now
 
-# Switch mode: notify (default) | auto | off
+# Switch mode: notify (default) | on-restart | auto | off
 python scripts/check_updates.py --set-mode notify
+python scripts/check_updates.py --set-mode on-restart
 python scripts/check_updates.py --set-mode auto
 python scripts/check_updates.py --set-mode off
+
+# Apply queued updates safely before MCP servers start (no-op if nothing pending)
+python scripts/apply_updates.py --if-pending --no-block
+
+# Wait for Antigravity/MCP processes to exit, then apply updates
+python scripts/apply_updates.py --wait-and-restart
 
 # Reset local cache
 python scripts/check_updates.py --reset

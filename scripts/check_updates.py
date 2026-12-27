@@ -3,8 +3,9 @@
 
 Checks upstream registries at most once every 24 hours and caches results in
 ``~/.gemini/cache/agy-core/update_state.json``.
-Supports three updater modes stored in ``~/.gemini/cache/agy-core/config.json``:
+Supports four updater modes stored in ``~/.gemini/cache/agy-core/config.json``:
 - ``notify`` (default): inject a concise notice when a newer version is found.
+- ``on-restart``: queue updates and apply them safely on next launch via ``scripts/apply_updates.py --if-pending`` (avoids Windows MCP file locks).
 - ``auto``: inject an auto-update action notice when a newer version is found.
 - ``off``: skip all checks and return ``None`` (0 tokens, 0 network calls).
 
@@ -31,7 +32,7 @@ DEFAULT_CONFIG_PATH = CACHE_DIR / "config.json"
 DEFAULT_TTL_SECONDS = 24 * 60 * 60  # 24 hours
 DEFAULT_TIMEOUT_SECONDS = 3
 UPDATE_MARKER = "[UPDATE AVAILABLE - ACTION REQUIRED]"
-VALID_MODES = ("notify", "auto", "off")
+VALID_MODES = ("notify", "on-restart", "auto", "off")
 DEFAULT_GITHUB_REPO = "Twentis/agy-core"
 
 PLUGIN_JSON = Path(__file__).resolve().parent.parent / "plugin.json"
@@ -248,6 +249,12 @@ def format_update_notice(
         return None
     parts = [f"{u['package']} {u['current']} -> {u['latest']}" for u in updates]
     summary = ", ".join(parts)
+    if mode == "on-restart":
+        return (
+            f"{UPDATE_MARKER}: Newer upstream versions queued ({summary}). "
+            "Update mode is `on-restart`: they will be applied automatically on the next restart "
+            "via `scripts/apply_updates.py --if-pending` (or run `python scripts/apply_updates.py --wait-and-restart`)."
+        )
     if mode == "auto":
         return (
             f"{UPDATE_MARKER}: Newer upstream versions detected ({summary}). "
@@ -278,7 +285,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Zero-token 24h update checker for agy-core")
     parser.add_argument("--status", action="store_true", help="Show cached status without network calls")
     parser.add_argument("--check-now", action="store_true", help="Force live registry check and refresh cache")
-    parser.add_argument("--set-mode", choices=VALID_MODES, help="Set autoUpdate mode (notify, auto, off)")
+    parser.add_argument("--set-mode", choices=VALID_MODES, help="Set autoUpdate mode (notify, on-restart, auto, off)")
     parser.add_argument("--reset", action="store_true", help="Delete local update cache")
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     args = parser.parse_args()
@@ -323,7 +330,7 @@ def main() -> None:
         return
 
     print(f"agy-core update status (cache: {DEFAULT_CACHE_PATH}):")
-    print(f"  - Mode        : {mode} (notify | auto | off)")
+    print(f"  - Mode        : {mode} (notify | on-restart | auto | off)")
     print(f"  - GitHub repo : {get_github_repo()}")
     lc = out.get("lastChecked")
     if lc:
