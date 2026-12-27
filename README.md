@@ -31,10 +31,10 @@
   - Keeps `graphify-out/graph.json` in sync after `edit_file`, `write_file`, and `agy-fast` `apply_edits`.
 - **agy-fast Integration (`hooks.json` & `mcp_config.json`)**
   - Batched `batch_search`, `apply_edits`, `read_slices`, `quick_outline`, and `run_checks` tools with `SessionStart` snapshots.
-- **Zero-Token 24h GitHub Updater (`scripts/check_updates.py` & `scripts/apply_updates.py`)**
-  - Checks `agy-core` (GitHub Releases), `agy-fast` (npm), and `graphifyy` (PyPI) at most once every 24 hours.
-  - Injects **0 tokens** when up to date (or when mode is `off`).
-  - Supports four modes: `notify` (default), `on-restart` (queues updates and applies them before MCP servers lock files on Windows via `apply_updates.py --if-pending`), `auto`, and `off`.
+- **Zero-Token 24h GitHub Updater (`scripts/check_updates.py`)**
+  - Checks `agy-core` GitHub Releases at most once every 24 hours.
+  - Injects **0 tokens** when up to date, already notified for that release, or set to `off`.
+  - Supports three modes: `notify` (default), `auto`, and `off`.
 - **Hard `PreToolUse` Orchestrator Guard (`scripts/pre_tool_guard.py`)**
   - Enforces Strict Orchestrator mode on `Carbon` and `Claude` by denying direct hands-on tool calls in the main session (configurable via `strictOrchestratorGuard` in `config.json`).
 - **Smart `PostToolUse` Sync, `Second Opinion` Auto-Hint, & Diagnostics**
@@ -98,17 +98,13 @@ python scripts/check_updates.py --status
 # Force live check right now
 python scripts/check_updates.py --check-now
 
-# Switch updater mode: notify | on-restart | auto | off
+# Switch updater mode: notify | auto | off
 python scripts/check_updates.py --set-mode notify
-python scripts/check_updates.py --set-mode on-restart
 python scripts/check_updates.py --set-mode auto
 python scripts/check_updates.py --set-mode off
 
-# Apply queued updates safely (fast no-op if nothing pending)
-python scripts/apply_updates.py --if-pending --no-block
-
-# Wait for Antigravity/MCP processes to exit, apply updates, and optionally relaunch
-python scripts/apply_updates.py --wait-and-restart
+# Acknowledge current release to silence repeated notices
+python scripts/check_updates.py --ack
 
 # Reset local cache
 python scripts/check_updates.py --reset

@@ -17,10 +17,11 @@ if AUTHOR_DIR.is_dir() and str(AUTHOR_DIR) not in sys.path:
     sys.path.insert(0, str(AUTHOR_DIR))
 
 try:
+    import apply_updates  # type: ignore[import-not-found]  # noqa: E402
     import check_env_updates  # type: ignore[import-not-found]  # noqa: E402
 except ImportError:
+    apply_updates = None  # type: ignore[assignment]
     check_env_updates = None  # type: ignore[assignment]
-import apply_updates  # noqa: E402
 import check_updates  # noqa: E402
 import doctor  # noqa: E402
 import orchestration_feedback  # noqa: E402
@@ -249,14 +250,14 @@ def test_update_checker_respects_24h_ttl_and_zero_tokens_when_current(tmp_path: 
     def fake_fetch():
         nonlocal calls
         calls += 1
-        return {"agy-fast": "0.4.0", "graphifyy": "0.9.109"}
+        return "1.0.0"
 
     t0 = 1_700_000_000.0
     st1 = check_updates.check_and_cache(
         cache_path=cache,
         ttl_seconds=86400,
         now_ts=t0,
-        installed_override={"agy-fast": "0.4.0", "graphifyy": "0.9.109"},
+        installed_override="1.0.0",
         latest_fetcher=fake_fetch,
     )
     assert calls == 1
@@ -268,7 +269,7 @@ def test_update_checker_respects_24h_ttl_and_zero_tokens_when_current(tmp_path: 
         cache_path=cache,
         ttl_seconds=86400,
         now_ts=t0 + 3600,
-        installed_override={"agy-fast": "0.4.0", "graphifyy": "0.9.109"},
+        installed_override="1.0.0",
         latest_fetcher=fake_fetch,
     )
     assert calls == 1
@@ -279,7 +280,7 @@ def test_update_checker_respects_24h_ttl_and_zero_tokens_when_current(tmp_path: 
         cache_path=cache,
         ttl_seconds=86400,
         now_ts=t0 + 86401,
-        installed_override={"agy-fast": "0.4.0", "graphifyy": "0.9.109"},
+        installed_override="1.0.0",
         latest_fetcher=fake_fetch,
     )
     assert calls == 2
@@ -291,21 +292,20 @@ def test_update_checker_emits_notice_and_clears_after_upgrade(tmp_path: Path) ->
     st = check_updates.check_and_cache(
         cache_path=cache,
         now_ts=now,
-        installed_override={"agy-fast": "0.4.0", "graphifyy": "0.9.109"},
-        latest_fetcher=lambda: {"agy-fast": "0.4.1", "graphifyy": "0.9.112"},
+        installed_override="1.0.0",
+        latest_fetcher=lambda: "1.2.0",
     )
-    assert len(st["updates"]) == 2
+    assert len(st["updates"]) == 1
     notice = check_updates.format_update_notice(st["updates"])
     assert notice is not None
     assert check_updates.UPDATE_MARKER in notice
-    assert "agy-fast 0.4.0 -> 0.4.1" in notice
-    assert "graphifyy 0.9.109 -> 0.9.112" in notice
+    assert "agy-core 1.0.0 -> 1.2.0" in notice
 
     # Once upgraded, notice clears immediately even inside 24h TTL
     st_after = check_updates.check_and_cache(
         cache_path=cache,
         now_ts=now + 60,
-        installed_override={"agy-fast": "0.4.1", "graphifyy": "0.9.112"},
+        installed_override="1.2.0",
         latest_fetcher=lambda: (_ for _ in ()).throw(AssertionError("Should not hit network")),
     )
     assert st_after["updates"] == []
@@ -718,21 +718,6 @@ def test_doctor_diagnostics_structure() -> None:
         assert key in report["checks"]
 
 
-def test_update_checker_on_restart_mode(tmp_path: Path) -> None:
-    cfg = tmp_path / "config.json"
-    cache = tmp_path / "update_state.json"
-    updates = [{"package": "graphifyy", "current": "0.9.133", "latest": "0.9.134"}]
-    cache.write_text(
-        json.dumps({"lastChecked": time.time(), "latest": {"graphifyy": "0.9.134"}, "updates": updates}),
-        encoding="utf-8",
-    )
-    assert check_updates.set_update_mode("on-restart", cfg) == "on-restart"
-    assert check_updates.get_update_mode(cfg) == "on-restart"
-    # on-restart must stay completely silent in chat (0 tokens)
-    assert check_updates.format_update_notice(updates, mode="on-restart") is None
-    assert check_updates.get_update_notice(cache_path=cache, config_path=cfg) is None
-
-
 def test_update_checker_notifies_only_once_per_version_set(tmp_path: Path) -> None:
     cfg = tmp_path / "config.json"
     cache = tmp_path / "update_state.json"
@@ -741,25 +726,25 @@ def test_update_checker_notifies_only_once_per_version_set(tmp_path: Path) -> No
         json.dumps(
             {
                 "lastChecked": time.time(),
-                "latest": {"agy-fast": "9.9.9"},
-                "updates": [{"package": "agy-fast", "current": "0.4.0", "latest": "9.9.9"}],
+                "latest": "9.9.9",
+                "updates": [{"package": "agy-core", "current": "1.0.0", "latest": "9.9.9"}],
             }
         ),
         encoding="utf-8",
     )
     # First turn sees the notice once
     first = check_updates.get_update_notice(cache_path=cache, config_path=cfg)
-    assert first is not None and "agy-fast" in first
-    # Next turns stay silent (0 tokens) for the same version set
+    assert first is not None and "agy-core" in first
+    # Next turns stay silent (0 tokens) for the same release version
     second = check_updates.get_update_notice(cache_path=cache, config_path=cfg)
     assert second is None
-    # A newer upstream version resets dedup and notifies once again
+    # A newer upstream release resets dedup and notifies once again
     cache.write_text(
         json.dumps(
             {
                 "lastChecked": time.time(),
-                "latest": {"agy-fast": "9.9.10"},
-                "updates": [{"package": "agy-fast", "current": "0.4.0", "latest": "9.9.10"}],
+                "latest": "9.9.10",
+                "updates": [{"package": "agy-core", "current": "1.0.0", "latest": "9.9.10"}],
             }
         ),
         encoding="utf-8",
@@ -769,37 +754,27 @@ def test_update_checker_notifies_only_once_per_version_set(tmp_path: Path) -> No
     assert check_updates.get_update_notice(cache_path=cache, config_path=cfg) is None
 
 
+@pytest.mark.skipif(apply_updates is None, reason="author layer not installed")
 def test_apply_updates_lock_and_stale_reclaim(tmp_path: Path) -> None:
     lock = tmp_path / "update.lock"
     assert apply_updates.acquire_lock(lock, stale_seconds=60, now_ts=1000.0) is True
     assert apply_updates.acquire_lock(lock, stale_seconds=60, now_ts=1010.0) is False
-    # Stale lock is reclaimed automatically
     assert apply_updates.acquire_lock(lock, stale_seconds=60, now_ts=1200.0) is True
     apply_updates.release_lock(lock)
     assert not lock.exists()
 
 
+@pytest.mark.skipif(apply_updates is None, reason="author layer not installed")
 def test_apply_updates_if_pending_fast_noop(tmp_path: Path) -> None:
-    cfg = tmp_path / "config.json"
-    cache = tmp_path / "update_state.json"
+    cache = tmp_path / "deps_state.json"
     lock = tmp_path / "update.lock"
     log = tmp_path / "update.log"
-    cfg.write_text(json.dumps({"autoUpdate": "notify"}), encoding="utf-8")
-    cache.write_text(
-        json.dumps({"updates": [{"package": "graphifyy", "current": "0.9.133", "latest": "0.9.134"}]}),
-        encoding="utf-8",
-    )
-    # notify mode -> --if-pending does nothing
-    assert apply_updates.apply_pending_updates(if_pending=True, cache_path=cache, config_path=cfg, lock_path=lock, log_path=log) == 0
-    assert not log.exists()
-
-    # on-restart with empty updates -> --if-pending does nothing
-    cfg.write_text(json.dumps({"autoUpdate": "on-restart"}), encoding="utf-8")
     cache.write_text(json.dumps({"updates": []}), encoding="utf-8")
-    assert apply_updates.apply_pending_updates(if_pending=True, cache_path=cache, config_path=cfg, lock_path=lock, log_path=log) == 0
+    assert apply_updates.apply_pending_updates(if_pending=True, cache_path=cache, lock_path=lock, log_path=log) == 0
     assert not log.exists()
 
 
+@pytest.mark.skipif(apply_updates is None, reason="author layer not installed")
 def test_apply_updates_resolve_graphify_python_and_commands(tmp_path: Path) -> None:
     fake_root = tmp_path / "Python311"
     scripts = fake_root / "Scripts"
