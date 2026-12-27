@@ -231,30 +231,48 @@ def check_and_cache(
         "agy-fast": fetched.get("agy-fast") or prev_latest.get("agy-fast"),
         "graphifyy": fetched.get("graphifyy") or prev_latest.get("graphifyy"),
     }
+    updates = compute_updates(installed, merged_latest)
+    prev_sig = state.get("notifiedSignature", "")
+    new_sig = _updates_signature(updates)
     new_state = {
         "lastChecked": now,
         "installed": installed,
         "latest": merged_latest,
-        "updates": compute_updates(installed, merged_latest),
+        "updates": updates,
+        "notifiedSignature": prev_sig if (prev_sig and prev_sig == new_sig) else "",
     }
     save_state(new_state, cache_path)
     return new_state
+
+
+def _updates_signature(updates: list[dict[str, str]]) -> str:
+    """Stable identifier for the exact set of pending (package, latest) updates."""
+    if not updates:
+        return ""
+    items = sorted(f"{u.get('package', '')}@{u.get('latest', '')}" for u in updates)
+    return ",".join(items)
+
+
+def acknowledge_updates(
+    cache_path: Path = DEFAULT_CACHE_PATH,
+    signature: str | None = None,
+) -> dict:
+    """Mark the current pending update set as already notified/handled (0 tokens)."""
+    state = load_state(cache_path)
+    sig = signature if signature is not None else _updates_signature(state.get("updates") or [])
+    state["notifiedSignature"] = sig
+    save_state(state, cache_path)
+    return state
 
 
 def format_update_notice(
     updates: list[dict[str, str]],
     mode: str = "notify",
 ) -> str | None:
-    if not updates or mode == "off":
+    if not updates or mode in ("off", "on-restart"):
         return None
     parts = [f"{u['package']} {u['current']} -> {u['latest']}" for u in updates]
     summary = ", ".join(parts)
-    if mode == "on-restart":
-        return (
-            f"{UPDATE_MARKER}: Newer upstream versions queued ({summary}). "
-            "Update mode is `on-restart`: they will be applied automatically on the next restart "
-            "via `scripts/apply_updates.py --if-pending` (or run `python scripts/apply_updates.py --wait-and-restart`)."
-        )
     if mode == "auto":
         return (
             f"{UPDATE_MARKER}: Newer upstream versions detected ({summary}). "
@@ -275,10 +293,21 @@ def get_update_notice(
     config_path: Path = DEFAULT_CONFIG_PATH,
 ) -> str | None:
     mode = get_update_mode(config_path)
-    if mode == "off":
+    if mode in ("off", "on-restart"):
+        # on-restart stays completely silent in chat (0 tokens); updates apply on next launch.
         return None
     state = check_and_cache(cache_path=cache_path, ttl_seconds=ttl_seconds, force=False)
-    return format_update_notice(state.get("updates") or [], mode=mode)
+    updates = state.get("updates") or []
+    if not updates:
+        return None
+    sig = _updates_signature(updates)
+    if sig and state.get("notifiedSignature") == sig:
+        # Already emitted once for this exact version set -> 0 tokens on subsequent turns.
+        return None
+    notice = format_update_notice(updates, mode=mode)
+    if notice and sig:
+        acknowledge_updates(cache_path=cache_path, signature=sig)
+    return notice
 
 
 def main() -> None:
@@ -286,6 +315,7 @@ def main() -> None:
     parser.add_argument("--status", action="store_true", help="Show cached status without network calls")
     parser.add_argument("--check-now", action="store_true", help="Force live registry check and refresh cache")
     parser.add_argument("--set-mode", choices=VALID_MODES, help="Set autoUpdate mode (notify, on-restart, auto, off)")
+    parser.add_argument("--ack", action="store_true", help="Acknowledge current pending updates to silence repeated notices")
     parser.add_argument("--reset", action="store_true", help="Delete local update cache")
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     args = parser.parse_args()
@@ -293,6 +323,11 @@ def main() -> None:
     if args.set_mode:
         new_mode = set_update_mode(args.set_mode)
         print(json.dumps({"autoUpdate": new_mode}) if args.json else f"autoUpdate mode set to: {new_mode}")
+        return
+
+    if args.ack:
+        state = acknowledge_updates()
+        print(json.dumps({"acknowledged": state.get("notifiedSignature", "")}) if args.json else f"Acknowledged: {state.get('notifiedSignature') or 'none'}")
         return
 
     if args.reset:

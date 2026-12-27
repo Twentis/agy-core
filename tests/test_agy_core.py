@@ -720,11 +720,53 @@ def test_doctor_diagnostics_structure() -> None:
 
 def test_update_checker_on_restart_mode(tmp_path: Path) -> None:
     cfg = tmp_path / "config.json"
+    cache = tmp_path / "update_state.json"
     updates = [{"package": "graphifyy", "current": "0.9.133", "latest": "0.9.134"}]
+    cache.write_text(
+        json.dumps({"lastChecked": time.time(), "latest": {"graphifyy": "0.9.134"}, "updates": updates}),
+        encoding="utf-8",
+    )
     assert check_updates.set_update_mode("on-restart", cfg) == "on-restart"
     assert check_updates.get_update_mode(cfg) == "on-restart"
-    msg = check_updates.format_update_notice(updates, mode="on-restart")
-    assert msg is not None and "on-restart" in msg and "apply_updates.py" in msg
+    # on-restart must stay completely silent in chat (0 tokens)
+    assert check_updates.format_update_notice(updates, mode="on-restart") is None
+    assert check_updates.get_update_notice(cache_path=cache, config_path=cfg) is None
+
+
+def test_update_checker_notifies_only_once_per_version_set(tmp_path: Path) -> None:
+    cfg = tmp_path / "config.json"
+    cache = tmp_path / "update_state.json"
+    check_updates.set_update_mode("notify", cfg)
+    cache.write_text(
+        json.dumps(
+            {
+                "lastChecked": time.time(),
+                "latest": {"agy-fast": "9.9.9"},
+                "updates": [{"package": "agy-fast", "current": "0.4.0", "latest": "9.9.9"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    # First turn sees the notice once
+    first = check_updates.get_update_notice(cache_path=cache, config_path=cfg)
+    assert first is not None and "agy-fast" in first
+    # Next turns stay silent (0 tokens) for the same version set
+    second = check_updates.get_update_notice(cache_path=cache, config_path=cfg)
+    assert second is None
+    # A newer upstream version resets dedup and notifies once again
+    cache.write_text(
+        json.dumps(
+            {
+                "lastChecked": time.time(),
+                "latest": {"agy-fast": "9.9.10"},
+                "updates": [{"package": "agy-fast", "current": "0.4.0", "latest": "9.9.10"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    third = check_updates.get_update_notice(cache_path=cache, config_path=cfg)
+    assert third is not None and "9.9.10" in third
+    assert check_updates.get_update_notice(cache_path=cache, config_path=cfg) is None
 
 
 def test_apply_updates_lock_and_stale_reclaim(tmp_path: Path) -> None:
