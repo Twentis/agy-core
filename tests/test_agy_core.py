@@ -769,7 +769,7 @@ def test_apply_updates_if_pending_fast_noop(tmp_path: Path) -> None:
     cache = tmp_path / "deps_state.json"
     lock = tmp_path / "update.lock"
     log = tmp_path / "update.log"
-    cache.write_text(json.dumps({"updates": []}), encoding="utf-8")
+    cache.write_text(json.dumps({"lastChecked": time.time(), "updates": []}), encoding="utf-8")
     assert apply_updates.apply_pending_updates(if_pending=True, cache_path=cache, lock_path=lock, log_path=log) == 0
     assert not log.exists()
 
